@@ -1,3 +1,5 @@
+package Program;
+
 import java.io.Serializable;
 
 public class Producto implements Serializable {

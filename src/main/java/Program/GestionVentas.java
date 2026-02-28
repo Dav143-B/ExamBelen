@@ -1,4 +1,7 @@
+package Program; // <-- Súper importante para tu estructura
+
 import com.itextpdf.text.*;
+import com.itextpdf.text.pdf.PdfPCell; // <-- El import que faltaba
 import com.itextpdf.text.pdf.PdfPTable;
 import com.itextpdf.text.pdf.PdfWriter;
 import java.io.*;
@@ -105,35 +108,95 @@ public class GestionVentas {
             PdfWriter.getInstance(documento, new FileOutputStream(factura.getNumero() + ".pdf"));
             documento.open();
 
-            // ELIMINADO EL CÓDIGO DEL LOGO A PETICIÓN PARA EL COLEGA
+            Font fontTitulo = new Font(Font.FontFamily.HELVETICA, 18, Font.BOLD, BaseColor.RED);
+            Paragraph titulo = new Paragraph("REPORTE DE VENTA OFICIAL", fontTitulo);
+            titulo.setAlignment(Element.ALIGN_CENTER);
+            documento.add(titulo);
+            documento.add(new Paragraph(" "));
 
-            Font fontTitulo = new Font(Font.FontFamily.HELVETICA, 18, Font.BOLD);
-            documento.add(new Paragraph("FACTURA DE VENTA", fontTitulo));
-            documento.add(new Paragraph("No. Factura: " + factura.getNumero()));
-            documento.add(new Paragraph("Fecha: " + factura.getFecha()));
-            documento.add(new Paragraph("Cliente: " + factura.getCliente() + " | RUC: " + factura.getRuc()));
-            documento.add(new Paragraph("Estado: " + factura.getEstado()));
+            Font fontInfo = new Font(Font.FontFamily.HELVETICA, 10, Font.NORMAL);
+            Paragraph infoGral = new Paragraph(
+                    "No. Documento: " + factura.getNumero() + "\n" +
+                            "Fecha de Emisión: " + factura.getFecha() + "\n" +
+                            "Estado de Pago: " + factura.getEstado().toUpperCase() + "\n\n",
+                    fontInfo
+            );
+            documento.add(infoGral);
+
+            Font fontClienteT = new Font(Font.FontFamily.HELVETICA, 11, Font.BOLD);
+            documento.add(new Paragraph("DATOS DEL CLIENTE", fontClienteT));
+            documento.add(new Paragraph("Nombres/Razón Social: " + factura.getCliente(), fontInfo));
+            documento.add(new Paragraph("RUC/CI: " + factura.getRuc(), fontInfo));
             documento.add(new Paragraph(" "));
 
             PdfPTable tabla = new PdfPTable(5);
-            tabla.addCell("Producto"); tabla.addCell("Cant"); tabla.addCell("Precio"); tabla.addCell("Desc.(%)"); tabla.addCell("Importe");
+            tabla.setWidthPercentage(100);
+            tabla.setWidths(new float[]{40, 10, 15, 15, 20});
+
+            Font fontHeaderTabla = new Font(Font.FontFamily.HELVETICA, 10, Font.BOLD, BaseColor.WHITE);
+            PdfPCell cell;
+            String[] headers = {"Descripción Producto", "Cant.", "P. Unit", "Desc.", "Importe"};
+            for (String h : headers) {
+                cell = new PdfPCell(new Phrase(h, fontHeaderTabla));
+                cell.setBackgroundColor(BaseColor.RED);
+                cell.setHorizontalAlignment(Element.ALIGN_CENTER);
+                cell.setPadding(5);
+                tabla.addCell(cell);
+            }
+
             for (DetalleVenta d : factura.getDetalles()) {
-                tabla.addCell(d.getProducto().getNombre());
-                tabla.addCell(String.valueOf(d.getCantidad()));
-                tabla.addCell(String.format("$%.2f", d.getProducto().getPrecio()));
-                tabla.addCell(String.format("%.1f%%", d.getDescuentoPorcentaje()));
-                tabla.addCell(String.format("$%.2f", d.getImporte()));
+                tabla.addCell(new Phrase(d.getProducto().getNombre(), fontInfo));
+
+                PdfPCell cCant = new PdfPCell(new Phrase(String.valueOf(d.getCantidad()), fontInfo));
+                cCant.setHorizontalAlignment(Element.ALIGN_CENTER); tabla.addCell(cCant);
+
+                PdfPCell cPre = new PdfPCell(new Phrase(String.format("$%.2f", d.getProducto().getPrecio()), fontInfo));
+                cPre.setHorizontalAlignment(Element.ALIGN_RIGHT); tabla.addCell(cPre);
+
+                PdfPCell cDesc = new PdfPCell(new Phrase(String.format("%.1f%%", d.getDescuentoPorcentaje()), fontInfo));
+                cDesc.setHorizontalAlignment(Element.ALIGN_RIGHT); tabla.addCell(cDesc);
+
+                PdfPCell cImp = new PdfPCell(new Phrase(String.format("$%.2f", d.getImporte()), fontInfo));
+                cImp.setHorizontalAlignment(Element.ALIGN_RIGHT); tabla.addCell(cImp);
             }
             documento.add(tabla);
 
             documento.add(new Paragraph(" "));
-            documento.add(new Paragraph(String.format("Subtotal: $%.2f", factura.getSubtotal())));
-            if(factura.getDescuentoTotal() > 0) documento.add(new Paragraph(String.format("Descuento Total: -$%.2f", factura.getDescuentoTotal())));
-            if(factura.isIncluyeIva()) documento.add(new Paragraph(String.format("IVA (15%%): $%.2f", factura.getIva())));
+            Font fontTotales = new Font(Font.FontFamily.HELVETICA, 10, Font.BOLD);
 
-            Font fontTotal = new Font(Font.FontFamily.HELVETICA, 14, Font.BOLD);
-            documento.add(new Paragraph(String.format("TOTAL A PAGAR: $%.2f", factura.getTotal()), fontTotal));
-            documento.add(new Paragraph(String.format("Pagado: $%.2f | Cambio: $%.2f", factura.getMontoPagado(), factura.getCambio())));
+            PdfPTable tablaTotales = new PdfPTable(2);
+            tablaTotales.setWidthPercentage(40);
+            tablaTotales.setHorizontalAlignment(Element.ALIGN_RIGHT);
+            tablaTotales.getDefaultCell().setBorder(Rectangle.NO_BORDER);
+
+            tablaTotales.addCell(new Phrase("Subtotal:", fontInfo));
+            PdfPCell vSub = new PdfPCell(new Phrase(String.format("$%.2f", factura.getSubtotal()), fontInfo));
+            vSub.setHorizontalAlignment(Element.ALIGN_RIGHT); vSub.setBorder(Rectangle.NO_BORDER); tablaTotales.addCell(vSub);
+
+            if(factura.getDescuentoTotal() > 0) {
+                tablaTotales.addCell(new Phrase("Desc. Total:", fontInfo));
+                PdfPCell vDesc = new PdfPCell(new Phrase(String.format("-$%.2f", factura.getDescuentoTotal()), fontInfo));
+                vDesc.setHorizontalAlignment(Element.ALIGN_RIGHT); vDesc.setBorder(Rectangle.NO_BORDER); tablaTotales.addCell(vDesc);
+            }
+
+            if(factura.isIncluyeIva()) {
+                tablaTotales.addCell(new Phrase("IVA (15%):", fontInfo));
+                PdfPCell vIva = new PdfPCell(new Phrase(String.format("$%.2f", factura.getIva()), fontInfo));
+                vIva.setHorizontalAlignment(Element.ALIGN_RIGHT); vIva.setBorder(Rectangle.NO_BORDER); tablaTotales.addCell(vIva);
+            }
+
+            documento.add(tablaTotales);
+
+            documento.add(new Paragraph(" "));
+            Font fontTotalPagar = new Font(Font.FontFamily.HELVETICA, 13, Font.BOLD, BaseColor.RED);
+            Paragraph totalPagar = new Paragraph(String.format("TOTAL A PAGAR: $%.2f", factura.getTotal()), fontTotalPagar);
+            totalPagar.setAlignment(Element.ALIGN_RIGHT);
+            documento.add(totalPagar);
+
+            Font fontPago = new Font(Font.FontFamily.HELVETICA, 9, Font.ITALIC);
+            Paragraph detallePago = new Paragraph(String.format("Monto Cancelado: $%.2f | Cambio: $%.2f", factura.getMontoPagado(), factura.getCambio()), fontPago);
+            detallePago.setAlignment(Element.ALIGN_RIGHT);
+            documento.add(detallePago);
 
             documento.close();
         } catch (Exception e) { e.printStackTrace(); }
